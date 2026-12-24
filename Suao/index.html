@@ -31,7 +31,6 @@
 </head>
 <body class="min-h-screen flex flex-col justify-center items-center p-4">
 
-  <!-- 1. 登入頁面 -->
   <div id="loginView" class="w-full max-w-md flex flex-col items-center text-center space-y-6">
     <div class="w-28 h-28 md:w-32 md:h-32 rounded-lg overflow-hidden border-2 border-slate-700 shadow-xl bg-slate-800 flex items-center justify-center">
       <img src="./img/suao.jpg" alt="Suao Logo" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='./img/cga-index.jpg';">
@@ -74,7 +73,6 @@
     </div>
   </div>
 
-  <!-- 2. 主頁面 -->
   <div id="mainView" class="hidden w-full max-w-5xl space-y-6 my-auto py-6">
     <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col sm:flex-row justify-between items-center gap-4">
       <div class="flex items-center space-x-4">
@@ -84,15 +82,19 @@
           <p id="linkSyncStatus" class="text-xs text-slate-400">常用工具捷徑導航</p>
         </div>
       </div>
-      <button type="button" onclick="logout()" class="text-xs text-slate-400 hover:text-red-400 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 px-3 py-2 rounded-lg transition-all">
-        🔒 登出
-      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openReportModal()" class="text-xs text-amber-200 hover:text-white bg-amber-700/80 hover:bg-amber-600 border border-amber-600/60 px-3 py-2 rounded-lg transition-all">
+          🚩 問題回報
+        </button>
+        <button type="button" onclick="logout()" class="text-xs text-slate-400 hover:text-red-400 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 px-3 py-2 rounded-lg transition-all">
+          🔒 登出
+        </button>
+      </div>
     </div>
 
     <div id="linkGroups" class="space-y-5"></div>
   </div>
 
-  <!-- 解鎖密碼 Modal -->
   <div id="unlockModal" class="hidden fixed inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 text-center">
       <h3 id="unlockTitle" class="text-lg font-bold text-white">請輸入密碼</h3>
@@ -116,7 +118,6 @@
     </div>
   </div>
 
-  <!-- Alert Modal -->
   <div id="alertModal" class="hidden fixed inset-0 z-[70] modal-backdrop flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 text-center">
       <p id="alertMessage" class="text-slate-200 text-base leading-relaxed"></p>
@@ -126,7 +127,6 @@
     </div>
   </div>
 
-  <!-- Report Modal -->
   <div id="reportModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-800 pb-3">
@@ -157,7 +157,7 @@
         <button type="button" onclick="closeModal('reportModal')" class="w-1/3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm transition-all">
           取消
         </button>
-        <button type="button" onclick="submitReport()" class="w-2/3 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 rounded-xl text-sm transition-all shadow-lg shadow-amber-900/30">
+        <button type="button" id="reportSubmitBtn" onclick="submitReport()" class="w-2/3 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 rounded-xl text-sm transition-all shadow-lg shadow-amber-900/30">
           送出回報
         </button>
       </div>
@@ -165,50 +165,38 @@
   </div>
 
   <script>
-    // ==================== 試算表連結對應設定區（放最上方） ====================
-    // 說明：
-    // - sheetId: 對應試算表「網頁連結」分頁 A 欄的序號（如 "1"）
-    // - row: 若想直接指定同一列，可填列號（例如 2 代表 B2 名稱 + C2 連結）
-    // - nameRow / urlRow: 若想「顯示某列的名稱、點下去開另一列的連結」，可分別指定
-    //   例如：nameRow: 2, urlRow: 3 => 顯示 B2 名稱，點擊開 C3 連結
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxzAU-TNaJoF6YPQaUY6EFHp4HyMyU8YZx3-v5JsZ_PaK0uZPSU6EmkR9HDeNT5VaJnwA/exec";
 
-    const SHEET_LINK_BINDINGS = {
-      oldSystem:  { sheetId: "1",  fallbackName: "勤務化系統(舊)",             icon: "🗂️", color: "emerald" },
-      newSystem:  { sheetId: "2",  fallbackName: "勤務化系統(新)",             icon: "✅", color: "teal" },
-      checkIn:    { sheetId: "3",  fallbackName: "蘇澳簽到",                   icon: "📍", color: "blue" },
-      checkOut:   { sheetId: "4",  fallbackName: "蘇澳簽退",                   icon: "🏁", color: "cyan" },
-      notes:      { sheetId: "5",  fallbackName: "筆記",                       icon: "📝", type: "locked", key: "notes",    color: "stone" },
-      contacts:   { sheetId: "6",  fallbackName: "通訊錄",                     icon: "📞", type: "locked", key: "contacts", color: "gray" },
-      roster:     { sheetId: "7",  fallbackName: "蘇澳排班",                   icon: "📑", type: "locked", key: "roster",   color: "rose" },
-      ships:      { sheetId: "8",  fallbackName: "蘇澳認船",                   icon: "⚓", type: "locked", key: "ships",    color: "indigo" },
-      laws:       { sheetId: "9",  fallbackName: "全國法規資料庫",             icon: "⚖️", color: "purple" },
-      cgaWeb:     { sheetId: "10", fallbackName: "海洋委員會海巡署全球資訊網", icon: "🌊", color: "orange" },
-      report:     { sheetId: "11", fallbackName: "問題回報",                   icon: "🚩", type: "modal", modalId: "reportModal", color: "amber" }
-    };
-
-    const NAV_GROUPS_TEMPLATE = [
-      { title: "勤務化系統",     bindingKeys: ["oldSystem", "newSystem"] },
-      { title: "簽到退",         bindingKeys: ["checkIn", "checkOut"] },
-      { title: "筆記與通訊錄",   bindingKeys: ["notes", "contacts"] },
-      { title: "蘇澳業務工具",   bindingKeys: ["roster", "ships"] },
-      { title: "法規、官網與回報", bindingKeys: ["laws", "cgaWeb", "report"] }
+    const GROUP_TITLES = [
+      "勤務化系統",
+      "簽到退",
+      "筆記與通訊錄",
+      "蘇澳業務工具",
+      "法規與官網"
     ];
 
-    const FALLBACK_LINKS_BY_ID = {
-      "1":  "https://mdrs.cga.gov.tw/",
-      "2":  "https://mdrspwa.cga.gov.tw/",
-      "3":  "https://mdrs.cga.gov.tw/QRCode/CheckIn/60/25?code=7jPKgWmdXoLDPcn-ATT3N4LojKvsVl8G4ks7YqL_seE~",
-      "4":  "https://mdrs.cga.gov.tw/QRCode/CheckOut/60/25?code=7jPKgWmdXoLDPcn-ATT3N4LojKvsVl8G4ks7YqL_seE~",
-      "5":  "https://www.google.com/",
-      "6":  "https://www.google.com/",
-      "7":  "https://script.google.com/macros/s/AKfycbvgKSNwfbWWrgGqHxIRIlH5dbqzq8NBDIROZ2EA7B-6ggPh6R6TeeOUX2Gvp5GxKeQG/exec?page=reader",
-      "8":  "https://script.google.com/macros/s/AKfycbvnC6wUmTmpQ2djdteHQQRns9YlziuWgYtoaCX3xUyYq3D9TgAO0NpCu54MFB-evDvMAA/exec",
-      "9":  "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0090009",
-      "10": "https://www.cga.gov.tw/GipOpen/wSite/mp?mp=999",
-      "11": ""
-    };
-    // =========================================================================
+    const LINK_SLOTS = [
+      { id: 1,  group: 0, icon: "🗂️", color: "emerald" },
+      { id: 2,  group: 0, icon: "✅", color: "teal" },
+      { id: 3,  group: 1, icon: "📍", color: "blue" },
+      { id: 4,  group: 1, icon: "🏁", color: "cyan" },
+      { id: 5,  group: 2, icon: "📝", color: "stone",  lock: "notes" },
+      { id: 6,  group: 2, icon: "📞", color: "gray",   lock: "contacts" },
+      { id: 7,  group: 3, icon: "📑", color: "rose",   lock: "roster" },
+      { id: 8,  group: 3, icon: "⚓", color: "indigo", lock: "ships" },
+      { id: 9,  group: 4, icon: "⚖️", color: "purple" },
+      { id: 10, group: 4, icon: "🌊", color: "orange" },
+      { id: 11, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 12, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 13, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 14, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 15, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 16, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 17, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 18, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 19, group: 4, icon: "🔗", color: "blue",   off: true },
+      { id: 20, group: 4, icon: "🔗", color: "blue",   off: true }
+    ];
 
     const COLOR_MAP = {
       emerald: "bg-emerald-600 hover:bg-emerald-500 text-white",
@@ -224,48 +212,21 @@
       amber:   "bg-amber-600 hover:bg-amber-500 text-white"
     };
 
-    let sheetRowsMap = {};      // { [rowNumber]: { id, name, url } }
-    let sheetLinksById = {};    // { [sheetId]: url }
-    let sheetLinksByName = {};  // { [name]: url }
-    let currentNavGroups = [];
+    let sheetById = {};
+    let linksLoaded = false;
 
     let userIP = "取得中...";
     let isWarmedUp = false;
     let isLoggedIn = false;
     let unlockedItems = {};
-    let pendingUnlockItem = null;
+    let pendingSlot = null;
 
-    function resolveBinding(bindingKey) {
-      const cfg = SHEET_LINK_BINDINGS[bindingKey];
-      if (!cfg) return { bindingKey, name: "", url: "" };
-
-      const nameRowNum = cfg.nameRow ?? cfg.row;
-      const urlRowNum  = cfg.urlRow ?? cfg.row;
-
-      const nameFromRow = nameRowNum ? sheetRowsMap[nameRowNum]?.name : "";
-      const urlFromRow  = urlRowNum  ? sheetRowsMap[urlRowNum]?.url  : "";
-
-      const id = String(cfg.sheetId || "").trim();
-      const urlFromId   = id ? (sheetLinksById[id] || "") : "";
-      const urlFromName = cfg.fallbackName ? (sheetLinksByName[cfg.fallbackName] || "") : "";
-      const fallbackUrl = id ? (FALLBACK_LINKS_BY_ID[id] || "") : "";
-
-      const name = (nameFromRow || cfg.fallbackName || "").trim();
-      const url  = (urlFromRow || urlFromId || urlFromName || fallbackUrl || "").trim();
-
-      return {
-        ...cfg,
-        bindingKey,
-        name,
-        url
-      };
-    }
-
-    function buildNavGroups() {
-      return NAV_GROUPS_TEMPLATE.map(group => ({
-        title: group.title,
-        items: group.bindingKeys.map(key => resolveBinding(key))
-      }));
+    function resolveSlot(slot) {
+      const nameKey = String(slot.nameId ?? slot.id).trim();
+      const urlKey  = String(slot.urlId  ?? slot.id).trim();
+      const name = String(sheetById[nameKey]?.name || `#${slot.id}`).trim();
+      const url  = String(sheetById[urlKey]?.url   || "").trim();
+      return { ...slot, name, url };
     }
 
     fetch('https://api.ipify.org?format=json')
@@ -283,47 +244,47 @@
       const statusEl = document.getElementById('linkSyncStatus');
       statusEl.innerText = "同步「網頁連結」中...";
 
-      return fetch(`${GAS_URL}?action=getLinks`)
+      return fetch(`${GAS_URL}?action=getLinks&t=${Date.now()}`)
         .then(res => res.json())
         .then(data => {
-          sheetRowsMap = {};
-          sheetLinksById = {};
-          sheetLinksByName = {};
+          sheetById = {};
+          let count = 0;
 
           if (Array.isArray(data?.rows)) {
             data.rows.forEach(r => {
-              const rowNum = Number(r.row);
-              const id = String(r.id ?? '').trim();
+              const id   = String(r.id ?? '').trim();
               const name = String(r.name ?? '').trim();
-              const url = String(r.url ?? '').trim();
-              if (rowNum) sheetRowsMap[rowNum] = { id, name, url };
-              if (id && url) sheetLinksById[id] = url;
-              if (name && url) sheetLinksByName[name] = url;
+              const url  = String(r.url  ?? '').trim();
+              if (!id) return;
+              sheetById[id] = { name, url };
+              if (name || url) count++;
             });
           }
 
           if (data?.links && typeof data.links === 'object') {
             Object.entries(data.links).forEach(([k, v]) => {
-              const key = String(k || '').trim();
-              const val = String(v || '').trim();
-              if (key && val) {
-                sheetLinksByName[key] = val;
-                sheetLinksById[key] = val;
+              const key = String(k ?? '').trim();
+              const val = String(v ?? '').trim();
+              if (!key || !val) return;
+              if (!sheetById[key]) {
+                sheetById[key] = { name: key, url: val };
+              } else if (!sheetById[key].url) {
+                sheetById[key].url = val;
               }
             });
           }
 
-          currentNavGroups = buildNavGroups();
+          linksLoaded = count > 0 || Object.keys(sheetById).length > 0;
           renderNavGroups();
-          statusEl.innerText = "已同步試算表「網頁連結」";
+          statusEl.innerText = linksLoaded
+            ? `已同步試算表「網頁連結」（${count} 筆）`
+            : "已連線但「網頁連結」無有效資料";
         })
         .catch(() => {
-          sheetRowsMap = {};
-          sheetLinksById = {};
-          sheetLinksByName = {};
-          currentNavGroups = buildNavGroups();
+          linksLoaded = false;
+          sheetById = {};
           renderNavGroups();
-          statusEl.innerText = "無法連線試算表，已改用內建對照";
+          statusEl.innerText = "無法讀取試算表連結，請稍後再試";
         });
     }
 
@@ -337,25 +298,34 @@
         deviceOS: info.deviceOS,
         browser: info.browser
       });
-      const url = `${GAS_URL}?${queryParams.toString()}`;
-      fetch(url, { mode: 'no-cors', keepalive: true }).catch(() => {});
+      fetch(`${GAS_URL}?${queryParams.toString()}`, { mode: 'no-cors', keepalive: true }).catch(() => {});
     }
 
-    function openExternalLinkByBinding(bindingKey) {
-      const item = resolveBinding(bindingKey);
-      if (!item.url) {
-        showAlert(`尚未設定「${item.name || bindingKey}」的網址。`);
+    function openSlot(slotId) {
+      const slot = LINK_SLOTS.find(s => s.id === slotId);
+      if (!slot) return;
+      const item = resolveSlot(slot);
+
+      if (!linksLoaded) {
+        showAlert("尚未取得試算表連結資料，請重新登入。");
         return;
       }
-      logLinkClick(item.name || bindingKey);
+      if (!item.url) {
+        showAlert(`尚未在「網頁連結」設定 #${item.id} 的網址。`);
+        return;
+      }
+      logLinkClick(item.name);
       window.open(item.url, '_blank', 'noopener,noreferrer');
     }
 
     function renderNavGroups() {
       const container = document.getElementById('linkGroups');
-      currentNavGroups = buildNavGroups();
+      const grouped = GROUP_TITLES.map((title, idx) => ({
+        title,
+        items: LINK_SLOTS.filter(s => !s.off && s.group === idx).map(resolveSlot)
+      })).filter(g => g.items.length > 0);
 
-      container.innerHTML = currentNavGroups.map(group => {
+      container.innerHTML = grouped.map(group => {
         const colsClass = group.items.length === 3
           ? "grid-cols-1 sm:grid-cols-3"
           : "grid-cols-1 sm:grid-cols-2";
@@ -364,17 +334,12 @@
           const colorClass = COLOR_MAP[item.color] || COLOR_MAP.blue;
           const baseClass = `flex items-center justify-center space-x-2 font-bold h-20 rounded-2xl shadow-lg transition-all text-base sm:text-lg px-3 text-center active:scale-[0.98] ${colorClass}`;
 
-          if (item.type === 'locked') {
-            return `<button type="button" onclick="handleLockedItemClick('${item.bindingKey}')" class="${baseClass}">
+          if (item.lock) {
+            return `<button type="button" onclick="handleLockedSlotClick(${item.id})" class="${baseClass}">
                       <span>${item.icon}</span><span>${item.name}</span>
                     </button>`;
           }
-          if (item.type === 'modal') {
-            return `<button type="button" onclick="logLinkClick('${item.name}'); openModal('${item.modalId}')" class="${baseClass}">
-                      <span>${item.icon}</span><span>${item.name}</span>
-                    </button>`;
-          }
-          return `<button type="button" onclick="openExternalLinkByBinding('${item.bindingKey}')" class="${baseClass}">
+          return `<button type="button" onclick="openSlot(${item.id})" class="${baseClass}">
                     <span>${item.icon}</span><span>${item.name}</span>
                   </button>`;
         }).join('');
@@ -433,6 +398,15 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
+    }
+
+    function openReportModal() {
+      if (!isLoggedIn) {
+        logout();
+        return;
+      }
+      logLinkClick("問題回報");
+      openModal('reportModal');
     }
 
     function showMainView() {
@@ -494,19 +468,20 @@
         });
     }
 
-    function handleLockedItemClick(bindingKey) {
-      const item = resolveBinding(bindingKey);
-      if (!item.key) return;
-
+    function handleLockedSlotClick(slotId) {
       if (!isLoggedIn) {
         logout();
         return;
       }
-      if (unlockedItems[item.key]) {
-        openExternalLinkByBinding(bindingKey);
+      const slot = LINK_SLOTS.find(s => s.id === slotId);
+      if (!slot || !slot.lock) return;
+      const item = resolveSlot(slot);
+
+      if (unlockedItems[slot.lock]) {
+        openSlot(slotId);
         return;
       }
-      pendingUnlockItem = item;
+      pendingSlot = item;
       document.getElementById('unlockTitle').innerText = `解鎖：${item.name}`;
       const input = document.getElementById('unlockPwdInput');
       input.value = '';
@@ -515,7 +490,7 @@
     }
 
     function submitItemPassword() {
-      if (!pendingUnlockItem) return;
+      if (!pendingSlot) return;
       const input = document.getElementById('unlockPwdInput');
       const pwd = input.value.trim();
       if (!pwd) {
@@ -530,7 +505,7 @@
 
       const queryParams = new URLSearchParams({
         action: 'verifyItemPassword',
-        itemKey: pendingUnlockItem.key,
+        itemKey: pendingSlot.lock,
         password: pwd,
         ip: userIP,
         deviceType: info.deviceType,
@@ -544,11 +519,11 @@
           btn.disabled = false;
           btn.innerText = "確認解鎖";
           if (data.status === 'success') {
-            unlockedItems[pendingUnlockItem.key] = true;
-            const targetKey = pendingUnlockItem.bindingKey;
-            pendingUnlockItem = null;
+            unlockedItems[pendingSlot.lock] = true;
+            const targetId = pendingSlot.id;
+            pendingSlot = null;
             closeModal('unlockModal');
-            openExternalLinkByBinding(targetKey);
+            openSlot(targetId);
           } else {
             showAlert(data.message || "密碼錯誤！");
           }
@@ -563,10 +538,9 @@
     function logout() {
       isLoggedIn = false;
       unlockedItems = {};
-      pendingUnlockItem = null;
-      sheetRowsMap = {};
-      sheetLinksById = {};
-      sheetLinksByName = {};
+      pendingSlot = null;
+      linksLoaded = false;
+      sheetById = {};
       closeModal('unlockModal');
       closeModal('reportModal');
       document.getElementById('pwdInput').value = '';
@@ -590,11 +564,15 @@
       const name = document.getElementById('reportName').value.trim() || "匿名";
       const category = document.getElementById('reportCategory').value;
       const content = document.getElementById('reportContent').value.trim();
+      const submitBtn = document.getElementById('reportSubmitBtn');
 
       if (!content) {
         showAlert("請填寫問題內容！");
         return;
       }
+
+      submitBtn.disabled = true;
+      submitBtn.innerText = "驗證寫入中...";
 
       fetch(GAS_URL, {
         method: 'POST',
@@ -608,16 +586,20 @@
       })
       .then(res => res.json())
       .then(data => {
-        if (data.status === 'success') {
-          showAlert("回報成功");
+        submitBtn.disabled = false;
+        submitBtn.innerText = "送出回報";
+        if (data.status === 'success' && data.verified) {
+          showAlert(`回報成功（已確認寫入第 ${data.row} 列）`);
           document.getElementById('reportName').value = '';
           document.getElementById('reportContent').value = '';
           closeModal('reportModal');
         } else {
-          showAlert("回報失敗：" + (data.message || ""));
+          showAlert("回報未確認寫入：" + (data.message || "請稍後再試"));
         }
       })
       .catch(() => {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "送出回報";
         showAlert("發送失敗，請稍後再試！");
       });
     }
