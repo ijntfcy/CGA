@@ -81,7 +81,7 @@
         <img src="./img/suao.jpg" class="w-12 h-12 rounded-lg object-cover border border-slate-700" alt="Icon">
         <div>
           <h2 class="text-2xl font-bold flex items-center gap-2">🔗 蘇澳常用資源</h2>
-          <p class="text-xs text-slate-400">常用工具捷徑導航</p>
+          <p id="linkSyncStatus" class="text-xs text-slate-400">常用工具捷徑導航</p>
         </div>
       </div>
       <button type="button" onclick="logout()" class="text-xs text-slate-400 hover:text-red-400 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 px-3 py-2 rounded-lg transition-all">
@@ -167,44 +167,47 @@
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxzAU-TNaJoF6YPQaUY6EFHp4HyMyU8YZx3-v5JsZ_PaK0uZPSU6EmkR9HDeNT5VaJnwA/exec";
 
-    const NAV_GROUPS = [
+    const NAV_GROUPS_TEMPLATE = [
       {
         title: "勤務化系統",
         items: [
-          { name: "勤務化系統(舊)", icon: "🗂️", url: "https://mdrs.cga.gov.tw/", color: "emerald" },
-          { name: "勤務化系統(新)", icon: "✅", url: "https://mdrspwa.cga.gov.tw/", color: "teal" }
+          { name: "勤務化系統(舊)", icon: "🗂️", color: "emerald" },
+          { name: "勤務化系統(新)", icon: "✅", color: "teal" }
         ]
       },
       {
         title: "簽到退",
         items: [
-          { name: "蘇澳簽到", icon: "📍", url: "https://mdrs.cga.gov.tw/QRCode/CheckIn/60/25?code=7jPKgWmdXoLDPcn-ATT3N4LojKvsVl8G4ks7YqL_seE~", color: "blue" },
-          { name: "蘇澳簽退", icon: "🏁", url: "https://mdrs.cga.gov.tw/QRCode/CheckOut/60/25?code=7jPKgWmdXoLDPcn-ATT3N4LojKvsVl8G4ks7YqL_seE~", color: "cyan" }
+          { name: "蘇澳簽到", icon: "📍", color: "blue" },
+          { name: "蘇澳簽退", icon: "🏁", color: "cyan" }
         ]
       },
       {
         title: "筆記與通訊錄",
         items: [
-          { name: "筆記", icon: "📝", type: "locked", key: "notes", url: "https://www.google.com/", color: "stone" },
-          { name: "通訊錄", icon: "📞", type: "locked", key: "contacts", url: "https://www.google.com/", color: "gray" }
+          { name: "筆記", icon: "📝", type: "locked", key: "notes", color: "stone" },
+          { name: "通訊錄", icon: "📞", type: "locked", key: "contacts", color: "gray" }
         ]
       },
       {
         title: "蘇澳業務工具",
         items: [
-          { name: "蘇澳排班", icon: "📑", type: "locked", key: "roster", url: "https://script.google.com/macros/s/AKfycbygKSNwfbWWrgGqHxiRIlH5dbqzq8NBDIROZ2EA7B-6ggPh6R6TeeOUX2Gvp5GxKeQG/exec?page=reader", color: "rose" },
-          { name: "蘇澳認船", icon: "⚓", type: "locked", key: "ships", url: "https://script.google.com/macros/s/AKfycbynC6wUmTMpQ2djdteHQQRns9YlziuWgYtoaCX3xUyYq3D9TgAO0NpCu54MFB-evDvMAA/exec", color: "indigo" }
+          { name: "蘇澳排班", icon: "📑", type: "locked", key: "roster", color: "rose" },
+          { name: "蘇澳認船", icon: "⚓", type: "locked", key: "ships", color: "indigo" }
         ]
       },
       {
         title: "法規、官網與回報",
         items: [
-          { name: "全國法規資料庫", icon: "⚖️", url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0090009", color: "purple" },
-          { name: "海洋委員會海巡署全球資訊網", icon: "🌊", url: "https://www.cga.gov.tw/GipOpen/wSite/mp?mp=999", color: "orange" },
+          { name: "全國法規資料庫", icon: "⚖️", color: "purple" },
+          { name: "海洋委員會海巡署全球資訊網", icon: "🌊", color: "orange" },
           { name: "問題回報", icon: "🚩", type: "modal", modalId: "reportModal", color: "amber" }
         ]
       }
     ];
+
+    let currentNavGroups = JSON.parse(JSON.stringify(NAV_GROUPS_TEMPLATE));
+    let sheetLinksMap = {};
 
     const COLOR_MAP = {
       emerald: "bg-emerald-600 hover:bg-emerald-500 text-white",
@@ -237,6 +240,32 @@
       fetch(`${GAS_URL}?action=ping`, { mode: 'no-cors' }).catch(() => {});
     }
 
+    function loadSheetLinks() {
+      const statusEl = document.getElementById('linkSyncStatus');
+      statusEl.innerText = "同步「網站連結」中...";
+
+      return fetch(`${GAS_URL}?action=getLinks`)
+        .then(res => res.json())
+        .then(data => {
+          sheetLinksMap = (data && data.links) || {};
+          currentNavGroups = NAV_GROUPS_TEMPLATE.map(group => ({
+            ...group,
+            items: group.items.map(item => ({
+              ...item,
+              url: sheetLinksMap[item.name] || ""
+            }))
+          }));
+          renderNavGroups();
+          statusEl.innerText = "已同步試算表「網站連結」";
+        })
+        .catch(() => {
+          sheetLinksMap = {};
+          currentNavGroups = JSON.parse(JSON.stringify(NAV_GROUPS_TEMPLATE));
+          renderNavGroups();
+          statusEl.innerText = "無法讀取試算表連結，請稍後再試";
+        });
+    }
+
     function logLinkClick(linkName) {
       const info = getDeviceInfo();
       const queryParams = new URLSearchParams({
@@ -251,9 +280,19 @@
       fetch(url, { mode: 'no-cors', keepalive: true }).catch(() => {});
     }
 
+    function openExternalLink(name) {
+      const url = sheetLinksMap[name];
+      if (!url) {
+        showAlert(`尚未在「網站連結」設定「${name}」的網址。`);
+        return;
+      }
+      logLinkClick(name);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
     function renderNavGroups() {
       const container = document.getElementById('linkGroups');
-      container.innerHTML = NAV_GROUPS.map(group => {
+      container.innerHTML = currentNavGroups.map(group => {
         const colsClass = group.items.length === 3
           ? "grid-cols-1 sm:grid-cols-3"
           : "grid-cols-1 sm:grid-cols-2";
@@ -273,9 +312,9 @@
                       <span>${item.icon}</span><span>${item.name}</span>
                     </button>`;
           }
-          return `<a href="${item.url}" target="_blank" rel="noopener noreferrer" onclick="logLinkClick('${item.name}')" class="${baseClass}">
+          return `<button type="button" onclick="openExternalLink('${item.name}')" class="${baseClass}">
                     <span>${item.icon}</span><span>${item.name}</span>
-                  </a>`;
+                  </button>`;
         }).join('');
 
         return `
@@ -379,6 +418,7 @@
             unlockedItems = {};
             pwdInput.value = '';
             showMainView();
+            loadSheetLinks();
           } else {
             showAlert(data.message || "密碼錯誤，請重新輸入！");
           }
@@ -410,12 +450,7 @@
     }
 
     function openUnlockedItem(item) {
-      if (!item.url) {
-        showAlert(`${item.name} 尚未設定連結。`);
-        return;
-      }
-      logLinkClick(item.name);
-      window.open(item.url, '_blank', 'noopener,noreferrer');
+      openExternalLink(item.name);
     }
 
     function submitItemPassword() {
@@ -468,6 +503,7 @@
       isLoggedIn = false;
       unlockedItems = {};
       pendingUnlockItem = null;
+      sheetLinksMap = {};
       closeModal('unlockModal');
       closeModal('reportModal');
       document.getElementById('pwdInput').value = '';
