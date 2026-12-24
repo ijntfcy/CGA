@@ -165,49 +165,50 @@
   </div>
 
   <script>
+    // ==================== 試算表連結對應設定區（放最上方） ====================
+    // 說明：
+    // - sheetId: 對應試算表「網頁連結」分頁 A 欄的序號（如 "1"）
+    // - row: 若想直接指定同一列，可填列號（例如 2 代表 B2 名稱 + C2 連結）
+    // - nameRow / urlRow: 若想「顯示某列的名稱、點下去開另一列的連結」，可分別指定
+    //   例如：nameRow: 2, urlRow: 3 => 顯示 B2 名稱，點擊開 C3 連結
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxzAU-TNaJoF6YPQaUY6EFHp4HyMyU8YZx3-v5JsZ_PaK0uZPSU6EmkR9HDeNT5VaJnwA/exec";
 
+    const SHEET_LINK_BINDINGS = {
+      oldSystem:  { sheetId: "1",  fallbackName: "勤務化系統(舊)",             icon: "🗂️", color: "emerald" },
+      newSystem:  { sheetId: "2",  fallbackName: "勤務化系統(新)",             icon: "✅", color: "teal" },
+      checkIn:    { sheetId: "3",  fallbackName: "蘇澳簽到",                   icon: "📍", color: "blue" },
+      checkOut:   { sheetId: "4",  fallbackName: "蘇澳簽退",                   icon: "🏁", color: "cyan" },
+      notes:      { sheetId: "5",  fallbackName: "筆記",                       icon: "📝", type: "locked", key: "notes",    color: "stone" },
+      contacts:   { sheetId: "6",  fallbackName: "通訊錄",                     icon: "📞", type: "locked", key: "contacts", color: "gray" },
+      roster:     { sheetId: "7",  fallbackName: "蘇澳排班",                   icon: "📑", type: "locked", key: "roster",   color: "rose" },
+      ships:      { sheetId: "8",  fallbackName: "蘇澳認船",                   icon: "⚓", type: "locked", key: "ships",    color: "indigo" },
+      laws:       { sheetId: "9",  fallbackName: "全國法規資料庫",             icon: "⚖️", color: "purple" },
+      cgaWeb:     { sheetId: "10", fallbackName: "海洋委員會海巡署全球資訊網", icon: "🌊", color: "orange" },
+      report:     { sheetId: "11", fallbackName: "問題回報",                   icon: "🚩", type: "modal", modalId: "reportModal", color: "amber" }
+    };
+
     const NAV_GROUPS_TEMPLATE = [
-      {
-        title: "勤務化系統",
-        items: [
-          { name: "勤務化系統(舊)", icon: "🗂️", color: "emerald" },
-          { name: "勤務化系統(新)", icon: "✅", color: "teal" }
-        ]
-      },
-      {
-        title: "簽到退",
-        items: [
-          { name: "蘇澳簽到", icon: "📍", color: "blue" },
-          { name: "蘇澳簽退", icon: "🏁", color: "cyan" }
-        ]
-      },
-      {
-        title: "筆記與通訊錄",
-        items: [
-          { name: "筆記", icon: "📝", type: "locked", key: "notes", color: "stone" },
-          { name: "通訊錄", icon: "📞", type: "locked", key: "contacts", color: "gray" }
-        ]
-      },
-      {
-        title: "蘇澳業務工具",
-        items: [
-          { name: "蘇澳排班", icon: "📑", type: "locked", key: "roster", color: "rose" },
-          { name: "蘇澳認船", icon: "⚓", type: "locked", key: "ships", color: "indigo" }
-        ]
-      },
-      {
-        title: "法規、官網與回報",
-        items: [
-          { name: "全國法規資料庫", icon: "⚖️", color: "purple" },
-          { name: "海洋委員會海巡署全球資訊網", icon: "🌊", color: "orange" },
-          { name: "問題回報", icon: "🚩", type: "modal", modalId: "reportModal", color: "amber" }
-        ]
-      }
+      { title: "勤務化系統",     bindingKeys: ["oldSystem", "newSystem"] },
+      { title: "簽到退",         bindingKeys: ["checkIn", "checkOut"] },
+      { title: "筆記與通訊錄",   bindingKeys: ["notes", "contacts"] },
+      { title: "蘇澳業務工具",   bindingKeys: ["roster", "ships"] },
+      { title: "法規、官網與回報", bindingKeys: ["laws", "cgaWeb", "report"] }
     ];
 
-    let currentNavGroups = JSON.parse(JSON.stringify(NAV_GROUPS_TEMPLATE));
-    let sheetLinksMap = {};
+    const FALLBACK_LINKS_BY_ID = {
+      "1":  "https://mdrs.cga.gov.tw/",
+      "2":  "https://mdrspwa.cga.gov.tw/",
+      "3":  "https://mdrs.cga.gov.tw/QRCode/CheckIn/60/25?code=7jPKgWmdXoLDPcn-ATT3N4LojKvsVl8G4ks7YqL_seE~",
+      "4":  "https://mdrs.cga.gov.tw/QRCode/CheckOut/60/25?code=7jPKgWmdXoLDPcn-ATT3N4LojKvsVl8G4ks7YqL_seE~",
+      "5":  "https://www.google.com/",
+      "6":  "https://www.google.com/",
+      "7":  "https://script.google.com/macros/s/AKfycbvgKSNwfbWWrgGqHxIRIlH5dbqzq8NBDIROZ2EA7B-6ggPh6R6TeeOUX2Gvp5GxKeQG/exec?page=reader",
+      "8":  "https://script.google.com/macros/s/AKfycbvnC6wUmTmpQ2djdteHQQRns9YlziuWgYtoaCX3xUyYq3D9TgAO0NpCu54MFB-evDvMAA/exec",
+      "9":  "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0090009",
+      "10": "https://www.cga.gov.tw/GipOpen/wSite/mp?mp=999",
+      "11": ""
+    };
+    // =========================================================================
 
     const COLOR_MAP = {
       emerald: "bg-emerald-600 hover:bg-emerald-500 text-white",
@@ -223,11 +224,49 @@
       amber:   "bg-amber-600 hover:bg-amber-500 text-white"
     };
 
+    let sheetRowsMap = {};      // { [rowNumber]: { id, name, url } }
+    let sheetLinksById = {};    // { [sheetId]: url }
+    let sheetLinksByName = {};  // { [name]: url }
+    let currentNavGroups = [];
+
     let userIP = "取得中...";
     let isWarmedUp = false;
     let isLoggedIn = false;
     let unlockedItems = {};
     let pendingUnlockItem = null;
+
+    function resolveBinding(bindingKey) {
+      const cfg = SHEET_LINK_BINDINGS[bindingKey];
+      if (!cfg) return { bindingKey, name: "", url: "" };
+
+      const nameRowNum = cfg.nameRow ?? cfg.row;
+      const urlRowNum  = cfg.urlRow ?? cfg.row;
+
+      const nameFromRow = nameRowNum ? sheetRowsMap[nameRowNum]?.name : "";
+      const urlFromRow  = urlRowNum  ? sheetRowsMap[urlRowNum]?.url  : "";
+
+      const id = String(cfg.sheetId || "").trim();
+      const urlFromId   = id ? (sheetLinksById[id] || "") : "";
+      const urlFromName = cfg.fallbackName ? (sheetLinksByName[cfg.fallbackName] || "") : "";
+      const fallbackUrl = id ? (FALLBACK_LINKS_BY_ID[id] || "") : "";
+
+      const name = (nameFromRow || cfg.fallbackName || "").trim();
+      const url  = (urlFromRow || urlFromId || urlFromName || fallbackUrl || "").trim();
+
+      return {
+        ...cfg,
+        bindingKey,
+        name,
+        url
+      };
+    }
+
+    function buildNavGroups() {
+      return NAV_GROUPS_TEMPLATE.map(group => ({
+        title: group.title,
+        items: group.bindingKeys.map(key => resolveBinding(key))
+      }));
+    }
 
     fetch('https://api.ipify.org?format=json')
       .then(res => res.json())
@@ -242,27 +281,49 @@
 
     function loadSheetLinks() {
       const statusEl = document.getElementById('linkSyncStatus');
-      statusEl.innerText = "同步「網站連結」中...";
+      statusEl.innerText = "同步「網頁連結」中...";
 
       return fetch(`${GAS_URL}?action=getLinks`)
         .then(res => res.json())
         .then(data => {
-          sheetLinksMap = (data && data.links) || {};
-          currentNavGroups = NAV_GROUPS_TEMPLATE.map(group => ({
-            ...group,
-            items: group.items.map(item => ({
-              ...item,
-              url: sheetLinksMap[item.name] || ""
-            }))
-          }));
+          sheetRowsMap = {};
+          sheetLinksById = {};
+          sheetLinksByName = {};
+
+          if (Array.isArray(data?.rows)) {
+            data.rows.forEach(r => {
+              const rowNum = Number(r.row);
+              const id = String(r.id ?? '').trim();
+              const name = String(r.name ?? '').trim();
+              const url = String(r.url ?? '').trim();
+              if (rowNum) sheetRowsMap[rowNum] = { id, name, url };
+              if (id && url) sheetLinksById[id] = url;
+              if (name && url) sheetLinksByName[name] = url;
+            });
+          }
+
+          if (data?.links && typeof data.links === 'object') {
+            Object.entries(data.links).forEach(([k, v]) => {
+              const key = String(k || '').trim();
+              const val = String(v || '').trim();
+              if (key && val) {
+                sheetLinksByName[key] = val;
+                sheetLinksById[key] = val;
+              }
+            });
+          }
+
+          currentNavGroups = buildNavGroups();
           renderNavGroups();
-          statusEl.innerText = "已同步試算表「網站連結」";
+          statusEl.innerText = "已同步試算表「網頁連結」";
         })
         .catch(() => {
-          sheetLinksMap = {};
-          currentNavGroups = JSON.parse(JSON.stringify(NAV_GROUPS_TEMPLATE));
+          sheetRowsMap = {};
+          sheetLinksById = {};
+          sheetLinksByName = {};
+          currentNavGroups = buildNavGroups();
           renderNavGroups();
-          statusEl.innerText = "無法讀取試算表連結，請稍後再試";
+          statusEl.innerText = "無法連線試算表，已改用內建對照";
         });
     }
 
@@ -280,18 +341,20 @@
       fetch(url, { mode: 'no-cors', keepalive: true }).catch(() => {});
     }
 
-    function openExternalLink(name) {
-      const url = sheetLinksMap[name];
-      if (!url) {
-        showAlert(`尚未在「網站連結」設定「${name}」的網址。`);
+    function openExternalLinkByBinding(bindingKey) {
+      const item = resolveBinding(bindingKey);
+      if (!item.url) {
+        showAlert(`尚未設定「${item.name || bindingKey}」的網址。`);
         return;
       }
-      logLinkClick(name);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      logLinkClick(item.name || bindingKey);
+      window.open(item.url, '_blank', 'noopener,noreferrer');
     }
 
     function renderNavGroups() {
       const container = document.getElementById('linkGroups');
+      currentNavGroups = buildNavGroups();
+
       container.innerHTML = currentNavGroups.map(group => {
         const colsClass = group.items.length === 3
           ? "grid-cols-1 sm:grid-cols-3"
@@ -302,8 +365,7 @@
           const baseClass = `flex items-center justify-center space-x-2 font-bold h-20 rounded-2xl shadow-lg transition-all text-base sm:text-lg px-3 text-center active:scale-[0.98] ${colorClass}`;
 
           if (item.type === 'locked') {
-            const payload = encodeURIComponent(JSON.stringify(item));
-            return `<button type="button" onclick="handleLockedItemClick(JSON.parse(decodeURIComponent('${payload}')))" class="${baseClass}">
+            return `<button type="button" onclick="handleLockedItemClick('${item.bindingKey}')" class="${baseClass}">
                       <span>${item.icon}</span><span>${item.name}</span>
                     </button>`;
           }
@@ -312,7 +374,7 @@
                       <span>${item.icon}</span><span>${item.name}</span>
                     </button>`;
           }
-          return `<button type="button" onclick="openExternalLink('${item.name}')" class="${baseClass}">
+          return `<button type="button" onclick="openExternalLinkByBinding('${item.bindingKey}')" class="${baseClass}">
                     <span>${item.icon}</span><span>${item.name}</span>
                   </button>`;
         }).join('');
@@ -432,13 +494,16 @@
         });
     }
 
-    function handleLockedItemClick(item) {
+    function handleLockedItemClick(bindingKey) {
+      const item = resolveBinding(bindingKey);
+      if (!item.key) return;
+
       if (!isLoggedIn) {
         logout();
         return;
       }
       if (unlockedItems[item.key]) {
-        openUnlockedItem(item);
+        openExternalLinkByBinding(bindingKey);
         return;
       }
       pendingUnlockItem = item;
@@ -447,10 +512,6 @@
       input.value = '';
       openModal('unlockModal');
       setTimeout(() => input.focus(), 50);
-    }
-
-    function openUnlockedItem(item) {
-      openExternalLink(item.name);
     }
 
     function submitItemPassword() {
@@ -484,10 +545,10 @@
           btn.innerText = "確認解鎖";
           if (data.status === 'success') {
             unlockedItems[pendingUnlockItem.key] = true;
-            const target = pendingUnlockItem;
+            const targetKey = pendingUnlockItem.bindingKey;
             pendingUnlockItem = null;
             closeModal('unlockModal');
-            openUnlockedItem(target);
+            openExternalLinkByBinding(targetKey);
           } else {
             showAlert(data.message || "密碼錯誤！");
           }
@@ -503,7 +564,9 @@
       isLoggedIn = false;
       unlockedItems = {};
       pendingUnlockItem = null;
-      sheetLinksMap = {};
+      sheetRowsMap = {};
+      sheetLinksById = {};
+      sheetLinksByName = {};
       closeModal('unlockModal');
       closeModal('reportModal');
       document.getElementById('pwdInput').value = '';
